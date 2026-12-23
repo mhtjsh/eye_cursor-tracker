@@ -19,7 +19,7 @@ struct MenuView: View {
                 Button { showWindow() } label: { Text("Finish setting up").frame(maxWidth: .infinity) }.buttonStyle(.borderedProminent).controlSize(.large)
             } else {
                 ModePicker()
-                if m.mode == .follow { ClickPicker() }
+                if m.mode == .follow && Pointer.offersClicking { ClickPicker() }
                 if m.screenChanged { Label("Your screen size changed. Recalibrate for best results.", systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(.orange) }
                 VStack(alignment: .leading, spacing: 6) { Shortcut(keys: "⌃⌥Space", text: "Bring the cursor to my eyes"); Shortcut(keys: "⌃⌥G", text: "Turn tracking on or off") }
             }
@@ -102,6 +102,7 @@ struct SetupView: View {
                      button: m.cameraAccess == .denied ? "Open Settings" : "Allow", action: m.askForCamera)
                 step(2, "Teach it your eyes", "Follow a dot around the screen for about a minute.", done: m.profile != nil, active: m.cameraAccess == .authorized, button: "Start", action: m.calibrate)
             }.padding(.top, 32)
+            Link("Privacy policy", destination: Links.privacy).font(.callout).padding(.top, 16)
             Spacer()
         }.padding(32)
     }
@@ -130,7 +131,7 @@ struct SettingsView: View {
                 Toggle(isOn: $m.jumpOnNudge) { Text("Jump when I nudge the trackpad"); Text("Turn off to jump only with ⌃⌥Space.") }
             }
             Section("Follow") {
-                ClickPicker()
+                if Pointer.offersClicking { ClickPicker() }
                 Toggle(isOn: $m.headTuning) { Text("Fine-tune with my head"); Text("Once the cursor stops, tilt or turn your head slightly to slide it the last bit.") }
             }
             Section("Accuracy") {
@@ -139,7 +140,10 @@ struct SettingsView: View {
                 Toggle("Show where I'm looking", isOn: $m.showGaze)
                 HStack { Button("Recalibrate", action: m.calibrate); Button("Delete my calibration", role: .destructive) { confirmForget = true } }
             }
-            Section { Text("Everything runs on this Mac. Saccade has no network access. It stores measurements of your eyes, sometimes with thumbnail-sized eye images, only to recognise where you look.").font(.callout).foregroundStyle(.secondary) }
+            Section {
+                Text("Everything runs on this Mac. Saccade has no network access. It stores measurements of your eyes, sometimes with thumbnail-sized eye images, only to work out where you look.").font(.callout).foregroundStyle(.secondary)
+                HStack(spacing: 16) { Link("Privacy policy", destination: Links.privacy); Link("Get help", destination: Links.help) }.font(.callout)
+            }
         }
         .formStyle(.grouped)
         .confirmationDialog("Delete your calibration?", isPresented: $confirmForget) { Button("Delete", role: .destructive, action: m.forgetMe) } message: { Text("You'll need to calibrate again to use Saccade.") }

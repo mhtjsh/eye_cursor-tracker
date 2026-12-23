@@ -1,11 +1,15 @@
 name: Saccade
 options: { bundleIdPrefix: io.github.mhtjsh, deploymentTarget: { macOS: "14.0" }, createIntermediateGroups: true }
 packages: { GazeCore: { path: GazeCore } }
+configs: { Debug: debug, Release: release, AppStore: release }
 settings:
+  configs:
+    # The App Store build leaves out hands-free clicking (see appstore/README.md).
+    AppStore: { SWIFT_ACTIVE_COMPILATION_CONDITIONS: APPSTORE, CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO }
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.0.1"
-    CURRENT_PROJECT_VERSION: "2"
+    MARKETING_VERSION: "1.1.0"
+    CURRENT_PROJECT_VERSION: "3"
     ENABLE_HARDENED_RUNTIME: YES
     CODE_SIGN_STYLE: Manual
     CODE_SIGN_IDENTITY: "-"
@@ -32,9 +36,9 @@ targets:
         LSUIElement: true
         ITSAppUsesNonExemptEncryption: false
         NSCameraUsageDescription: Saccade watches your eyes through the camera to move the cursor to where you look. Video is processed on this Mac, never recorded and never sent anywhere.
-        NSHumanReadableCopyright: MIT License
+        NSHumanReadableCopyright: © 2026 MoJo
     entitlements:
       path: App/Saccade.entitlements
       properties: { com.apple.security.app-sandbox: true, com.apple.security.device.camera: true }
 schemes:
-  Saccade: { build: { targets: { Saccade: all } }, run: { config: Debug }, archive: { config: Release } }
+  Saccade: { build: { targets: { Saccade: all } }, run: { config: Debug }, archive: { config: AppStore } }

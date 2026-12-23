@@ -25,6 +25,12 @@ enum Pointer {
         CGAssociateMouseAndMouseCursorPosition(1)
     }
 
+    #if APPSTORE
+    static let offersClicking = false, canClick = false
+    static func requestClicking() {}
+    static func click(_ p: CGPoint) {}
+    #else
+    static let offersClicking = true
     static var canClick: Bool { CGPreflightPostEventAccess() }
     static func requestClicking() {
         _ = CGRequestPostEventAccess() // lists Saccade in System Settings
@@ -42,6 +48,12 @@ enum Pointer {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { post(.leftMouseDown) }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.09) { post(.leftMouseUp) }
     }
+    #endif
+}
+
+enum Links {
+    static let privacy = URL(string: "https://github.com/mhtjsh/eye_cursor-tracker/blob/Primary/PRIVACY.md")!
+    static let help = URL(string: "https://github.com/mhtjsh/eye_cursor-tracker/issues")!
 }
 
 /// System-wide shortcuts through Carbon, which (unlike key monitoring) needs no permission and sees no other keys.
