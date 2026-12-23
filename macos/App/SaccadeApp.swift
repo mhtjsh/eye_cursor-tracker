@@ -32,6 +32,7 @@ struct MenuBarIcon: View {
 final class Delegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ n: Notification) {
         #if DEBUG
+        if CommandLine.arguments.contains("--check-delete") { Snapshots.checkDelete() }
         if let i = CommandLine.arguments.firstIndex(of: "--snapshots"), i + 1 < CommandLine.arguments.count { Snapshots.write(to: URL(fileURLWithPath: CommandLine.arguments[i + 1])); exit(0) }
         #endif
     }

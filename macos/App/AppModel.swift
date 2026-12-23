@@ -10,17 +10,31 @@ import VoiceCore
 struct Profile: Codable {
     var model: PersonalModel, learner = ClickLearner(), error: Float, screen: SIMD2<Float>, created = Date()
 
+    private static var folder: URL {
+        #if DEBUG
+        if let p = ProcessInfo.processInfo.environment["SACCADE_TEST_FOLDER"] { return URL(fileURLWithPath: p) } // never touch real data in checks
+        #endif
+        return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Saccade", isDirectory: true)
+    }
+    /// Earlier DMG versions were sandboxed and kept the file in their container.
+    private static var oldURL: URL {
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["SACCADE_TEST_FOLDER"] != nil { return folder.appendingPathComponent("old.plist") }
+        #endif
+        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Containers/io.github.mhtjsh.saccade/Data/Library/Application Support/Saccade/profile.plist")
+    }
     static var url: URL {
-        let d = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Saccade", isDirectory: true)
+        let d = folder
         try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
         return d.appendingPathComponent("profile.plist")
     }
     static func load() -> Profile? {
-        // Earlier DMG versions were sandboxed and kept the file in their container.
-        let old = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Containers/io.github.mhtjsh.saccade/Data/Library/Application Support/Saccade/profile.plist")
-        if !FileManager.default.fileExists(atPath: url.path), FileManager.default.fileExists(atPath: old.path) { try? FileManager.default.copyItem(at: old, to: url) }
+        if !FileManager.default.fileExists(atPath: url.path), oldURL != url { try? FileManager.default.moveItem(at: oldURL, to: url) }
         return (try? Data(contentsOf: url)).flatMap { try? PropertyListDecoder().decode(Profile.self, from: $0) }
     }
+    /// Waits for any save already on its way, so nothing can bring the file back.
+    static func delete() { disk.sync { for u in [url, oldURL] { try? FileManager.default.removeItem(at: u) } } }
+
     private static let disk = DispatchQueue(label: "saccade.profile", qos: .utility)
     /// `wait` is for quitting: the process must not exit before the file is written.
     func save(wait: Bool = false) {
@@ -317,7 +331,8 @@ struct Profile: Codable {
         camera.start(); c.show()
     }
 
-    func forgetMe() { stop(); profile = nil; try? FileManager.default.removeItem(at: Profile.url) }
+    /// The profile goes first: stopping saves whatever profile there is.
+    func forgetMe() { calibration?.cancel(); profile = nil; stop(); Profile.delete() }
 
     #if DEBUG
     private var previewing = false
