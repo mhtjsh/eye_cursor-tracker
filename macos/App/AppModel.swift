@@ -41,7 +41,7 @@ struct Profile: Codable {
     @AppStorage("learnFromClicks") var learnFromClicks = true { didSet { objectWillChange.send() } }
 
     var mode: PointerBrain.Mode { get { .init(rawValue: modeRaw) ?? .jump } set { modeRaw = newValue.rawValue; configureBrain() } }
-    var handsFree: HandsFree { get { .init(rawValue: handsFreeRaw) ?? .off } set { handsFreeRaw = newValue.rawValue; configureBrain() } }
+    var handsFree: HandsFree { get { Pointer.offersClicking ? .init(rawValue: handsFreeRaw) ?? .off : .off } set { handsFreeRaw = newValue.rawValue; configureBrain() } }
 
     let camera = Camera()
     private let overlay = Overlay(), hotKeys = HotKeys()

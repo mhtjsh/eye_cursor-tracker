@@ -28,7 +28,7 @@ Your hand always wins: Saccade never moves the cursor while you are moving it or
 
 **Permissions.** Only the camera. Hands-free clicking also needs macOS's *System & App Protection Override* (macOS 27.3 or later; *Accessibility* before that), because macOS requires it for any app that clicks for you.
 
-**Privacy.** Video is processed in memory and never saved. The app is sandboxed with no network entitlement, so it cannot send anything. Your calibration (eye measurements and, if that model wins, 32×16-pixel eye thumbnails) stays in the app's own folder, and Settings can delete it.
+**Privacy.** Video is processed in memory and never saved. The app is sandboxed with no network entitlement, so it cannot send anything. Your calibration (eye measurements and, if that model wins, 32×16-pixel eye thumbnails) stays in the app's own folder, and Settings can delete it. See the [privacy policy](PRIVACY.md).
 
 ## How it works
 
@@ -58,6 +58,7 @@ The tests check the pipeline against Google's reference output on a real photo a
 |---|---|
 | `macos/App` | The app |
 | `macos/GazeCore` | Tracking, training and cursor logic, tests, benchmark |
+| `appstore` | App Store guide, store text and screenshots |
 | `tools` | Model conversion, icon |
 | `windows-python` | The original Windows/Python prototype |
 

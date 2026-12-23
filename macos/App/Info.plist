@@ -29,6 +29,6 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Saccade watches your eyes through the camera to move the cursor to where you look. Video is processed on this Mac, never recorded and never sent anywhere.</string>
 	<key>NSHumanReadableCopyright</key>
-	<string>MIT License</string>
+	<string>© 2026 MoJo</string>
 </dict>
 </plist>
