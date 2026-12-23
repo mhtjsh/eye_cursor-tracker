@@ -1,196 +1,66 @@
-# Eye Cursor Control
+# Saccade: move your Mac's cursor with your eyes
 
-There is *NO .venv* import that from local and then start trainig.
+Look at something, nudge the trackpad, and the cursor is already there. Saccade uses the built-in camera, runs entirely on your Mac, and needs no special hardware.
 
-Local Windows eye-to-cursor prototype using a laptop webcam.
+*(A saccade is the quick jump your eyes make from one thing to the next.)*
 
-This project is built for the practical setup we discussed:
+<img src="docs/setup.png" width="300"> <img src="docs/settings.png" width="300">
 
-- Train/calibrate from your own data.
-- Use open-source face/eye landmarks, not paid eye-tracking APIs.
-- Run real-time cursor control locally on the laptop.
-- Use a GPU server only for optional offline experiments.
+## Install
 
-Laptop-webcam tracking will not be as accurate as an IR eye tracker. Expect it to work best for large UI targets after calibration, with keyboard or voice commands for clicking.
+1. Download the DMG from [Releases](https://github.com/mhtjsh/eye_cursor-tracker/releases) and drag Saccade to Applications. Needs an Apple silicon Mac with macOS 14 or later.
+2. The app isn't notarized by Apple yet, so a downloaded copy is blocked the first time. Open it once, then go to System Settings › Privacy & Security and choose **Open Anyway**.
+3. Allow the camera and follow the dot for about a minute.
 
-## Requirements
+## Using it
 
-- Windows 11
-- Python 3.11 or 3.12
-- Built-in laptop webcam
-- Good lighting
-- Recommended: 16 GB RAM, though the baseline can run with 8 GB
+| | |
+|---|---|
+| **Jump** (default) | Look somewhere and nudge the trackpad. The cursor jumps there and your hand does the last bit. |
+| **Follow** | The cursor goes where you look and rests there. Turn or tilt your head slightly to fine-tune it. If you correct it with the trackpad, it stays put until you look elsewhere. |
+| `⌃⌥Space` | Bring the cursor to where you're looking |
+| `⌃⌥G` | Turn tracking (and the camera) on or off |
+| **Hands-free clicking** | Optional, in Follow: rest your eyes on a target, or blink slowly |
 
-Your machine already has Python 3.12 available through:
+Your hand always wins: Saccade never moves the cursor while you are moving it or holding a button.
 
-```powershell
-py -3.12
+**Accuracy.** A webcam can't match an infrared eye tracker. Saccade tells you your own figure after calibration, measured on dots the model never trained on. Light on your face, sitting closer and clean glasses help most. Recalibrate if you change how you sit or tilt the screen.
+
+**Permissions.** Only the camera. Hands-free clicking also needs macOS's *System & App Protection Override* (macOS 27.3 or later; *Accessibility* before that), because macOS requires it for any app that clicks for you.
+
+**Privacy.** Video is processed in memory and never saved. The app is sandboxed with no network entitlement, so it cannot send anything. Your calibration (eye measurements and, if that model wins, 32×16-pixel eye thumbnails) stays in the app's own folder, and Settings can delete it.
+
+## How it works
+
+1. **Face and iris landmarks.** Google's MediaPipe Face Landmarker (Apache 2.0), converted to Core ML for the Neural Engine. 478 points per frame.
+2. **Head-independent features.** A 3D head fit separates "the head turned" from "the eyes turned". Calibration includes dots where you move your head, so the model learns the difference.
+3. **A contest on your own eyes.** 82 model configurations from three families (linear, curved 3D geometry, geometry plus eye appearance) are cross-validated on your calibration, always on unseen dots. The best one is used.
+4. **Learning from clicks.** People look at what they click, so each click gently corrects drift. Old corrections fade.
+5. **Fixation filter.** Holds still while your eyes rest and moves at once when they jump.
+
+Measured on a MacBook Air (M5): 1.7 ms of processing per camera frame, about 0.25 s of training. Late frames are dropped rather than queued, and the camera slows to 15 fps in Low Power Mode or when the Mac is hot.
+
+The choice of networks is deliberate. Stronger pretrained gaze networks exist (UniGaze, for example), but the ones checked are licensed for non-commercial use only.
+
+## Build
+
+```bash
+brew install xcodegen
+./scripts/build_dmg.sh            # → build/Saccade-<version>.dmg   (add --install to copy to /Applications)
+cd macos/GazeCore
+swift test -c release -Xswiftc -enable-testing --parallel
+swift run -c release gazebench --simulate
 ```
 
-## Setup
+The tests check the pipeline against Google's reference output on a real photo and run a whole calibration with a simulated person. Simulated numbers test the maths, not accuracy on real eyes.
 
-From this directory:
+| Folder | |
+|---|---|
+| `macos/App` | The app |
+| `macos/GazeCore` | Tracking, training and cursor logic, tests, benchmark |
+| `tools` | Model conversion, icon |
+| `windows-python` | The original Windows/Python prototype |
 
-```powershell
-py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install --upgrade pip
-.\.venv\Scripts\python.exe -m pip install -e .
-```
+## License
 
-If MediaPipe install fails, confirm you are using Python 3.12, not 3.13 or 3.14.
-
-## Check The Machine
-
-```powershell
-.\.venv\Scripts\eye-cursor.exe doctor
-```
-
-This checks Python version, imports, camera access, and screen size.
-
-## Debug Webcam Tracking
-
-```powershell
-.\.venv\Scripts\eye-cursor.exe debug
-```
-
-Press `q` or `Esc` to quit. You should see the webcam image, face box, eye points, FPS, and feature quality.
-
-If `doctor` says the camera cannot open:
-
-- Check Windows Settings > Privacy & security > Camera.
-- Enable camera access and desktop-app camera access.
-- Close Teams/Zoom/Browser tabs that may already hold the camera.
-- Check Device Manager if the device status is not normal.
-- Try `--camera 1`, `--camera 2`, etc. if you later attach an external webcam.
-
-## Calibrate
-
-Use the laptop screen only for v1. Sit naturally, keep the laptop still, and look directly at each target.
-
-```powershell
-.\.venv\Scripts\eye-cursor.exe calibrate --profile default
-```
-
-Defaults:
-
-- 7 by 5 target grid
-- 8 shuffled rounds
-- about 5 minutes
-- feature-only data saved by default
-
-Optional longer calibration:
-
-```powershell
-.\.venv\Scripts\eye-cursor.exe calibrate --profile default --rounds 12
-```
-
-Calibration files are saved under:
-
-```text
-profiles/default/
-```
-
-Each calibration run is timestamped, so old runs are not overwritten.
-
-## Train
-
-```powershell
-.\.venv\Scripts\eye-cursor.exe train --profile default
-```
-
-The baseline model is a calibrated personal regressor. It is intentionally small so it can run locally without a GPU.
-
-The command reports median and 90th-percentile pixel error. A usable laptop-webcam v1 is usually:
-
-- median error below about 120 px
-- 90th-percentile error below about 250 px
-
-## Run Cursor Control
-
-```powershell
-.\.venv\Scripts\eye-cursor.exe run --profile default
-```
-
-Hotkeys:
-
-- `Ctrl+Alt+G`: pause/resume gaze control
-- `Ctrl+Alt+Q`: emergency stop
-- `Ctrl+Alt+Enter`: left click
-- `Ctrl+Alt+Backspace`: right click
-
-The cursor freezes if face tracking is lost or if the prediction looks invalid.
-
-Useful runtime options:
-
-```powershell
-.\.venv\Scripts\eye-cursor.exe run --profile default --show
-.\.venv\Scripts\eye-cursor.exe run --profile default --camera 1
-.\.venv\Scripts\eye-cursor.exe run --profile default --min-cutoff 0.8 --beta 0.08
-```
-
-## Server Workflow
-
-Do not host live cursor inference on the GPU server. The cursor should run locally to avoid latency.
-
-Use the server for offline training only:
-
-1. Calibrate locally.
-2. Upload the project and latest calibration to the SSH server.
-3. Submit a SLURM job.
-4. Fetch `model.onnx`, `model_metadata.json`, and `metrics.json` back into the local profile.
-5. Run the cursor locally with the fetched model.
-
-Install local ONNX inference support before using a server-trained model:
-
-```powershell
-.\.venv\Scripts\python.exe -m pip install -e ".[onnx]"
-```
-
-Submit a remote training job:
-
-```powershell
-.\scripts\submit_remote_training.ps1 `
-  -SshTarget "user@your-server" `
-  -RemoteRoot "/home/user/eye-cursor-jobs" `
-  -Profile default
-```
-
-The script stages:
-
-- `src/`
-- `pyproject.toml`
-- `requirements-server.txt`
-- the latest local calibration as `calibration.npz`
-- `slurm/train_eye_cursor.sbatch`
-
-After the SLURM job finishes, fetch the model:
-
-```powershell
-.\scripts\fetch_remote_training.ps1 `
-  -SshTarget "user@your-server" `
-  -RemoteJobDir "/home/user/eye-cursor-jobs/eye_cursor_default_YYYYMMDD_HHMMSS" `
-  -Profile default
-```
-
-Then run locally:
-
-```powershell
-.\.venv\Scripts\eye-cursor.exe run --profile default
-```
-
-If your cluster needs modules or a specific partition/account, edit:
-
-```text
-slurm/train_eye_cursor.sbatch
-```
-
-The first working version can still use the included local `train` command. It does not require a GPU.
-
-## Practical Tips
-
-- Put the laptop on a stable desk.
-- Recalibrate after moving the laptop or changing screen angle.
-- Avoid backlighting.
-- Use Windows display scaling consistently between calibration and runtime.
-- If the cursor drifts, increase calibration rounds before changing model code.
-- Keep keyboard or voice clicking for v1. Blink clicking is easy to trigger accidentally.
+MIT. See [third-party notices](THIRD_PARTY_NOTICES.md).

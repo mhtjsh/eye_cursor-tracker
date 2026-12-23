@@ -1,0 +1,40 @@
+name: Saccade
+options: { bundleIdPrefix: io.github.mhtjsh, deploymentTarget: { macOS: "14.0" }, createIntermediateGroups: true }
+packages: { GazeCore: { path: GazeCore } }
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0.1"
+    CURRENT_PROJECT_VERSION: "2"
+    ENABLE_HARDENED_RUNTIME: YES
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "-"
+    ARCHS: arm64
+targets:
+  Saccade:
+    type: application
+    platform: macOS
+    sources: [App]
+    dependencies: [{ package: GazeCore }]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.mhtjsh.saccade
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        CODE_SIGN_ENTITLEMENTS: App/Saccade.entitlements
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Saccade
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.productivity
+        LSUIElement: true
+        ITSAppUsesNonExemptEncryption: false
+        NSCameraUsageDescription: Saccade watches your eyes through the camera to move the cursor to where you look. Video is processed on this Mac, never recorded and never sent anywhere.
+        NSHumanReadableCopyright: MIT License
+    entitlements:
+      path: App/Saccade.entitlements
+      properties: { com.apple.security.app-sandbox: true, com.apple.security.device.camera: true }
+schemes:
+  Saccade: { build: { targets: { Saccade: all } }, run: { config: Debug }, archive: { config: Release } }
