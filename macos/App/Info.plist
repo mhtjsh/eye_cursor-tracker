@@ -30,5 +30,9 @@
 	<string>Saccade watches your eyes through the camera to move the cursor to where you look. Video is processed on this Mac, never recorded and never sent anywhere.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>© 2026 MoJo</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Saccade listens for commands like “close” and “click”. Speech is recognised on this Mac, never recorded and never sent anywhere.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Saccade recognises spoken commands on this Mac. Nothing is recorded or sent anywhere.</string>
 </dict>
 </plist>

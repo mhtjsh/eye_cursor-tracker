@@ -6,21 +6,28 @@ import simd
 public struct ClickLearner: Codable, Sendable {
     struct Residual: Codable, Sendable { var at: SIMD2<Float>, delta: SIMD2<Float>, time: TimeInterval }
     private var items: [Residual] = []
+    /// Whole-screen shift measured by looking at one dot; corrects for sitting differently than during calibration.
+    private var offset: SIMD2<Float>?
     public private(set) var accepted = 0
     public init() {}
     public var isEmpty: Bool { items.isEmpty }
+
+    /// The person looked at `target` while the model said `raw`. Older corrections belonged to the old posture.
+    public mutating func recenter(raw: SIMD2<Float>, target: SIMD2<Float>) { offset = target - raw; items = [] }
 
     /// `raw` is the uncorrected prediction. Returns false if the click clearly wasn't where the person looked.
     @discardableResult
     public mutating func learn(raw: SIMD2<Float>, clicked: SIMD2<Float>, time: TimeInterval, tolerance: Float) -> Bool {
         guard simd_distance(correct(raw, time: time), clicked) < tolerance else { return false }
-        items.append(.init(at: raw, delta: clicked - raw, time: time))
+        let r = raw + (offset ?? .zero)
+        items.append(.init(at: r, delta: clicked - r, time: time))
         if items.count > 80 { items.removeFirst(items.count - 80) }
         accepted += 1
         return true
     }
 
-    public func correct(_ p: SIMD2<Float>, time: TimeInterval) -> SIMD2<Float> {
+    public func correct(_ raw: SIMD2<Float>, time: TimeInterval) -> SIMD2<Float> {
+        let p = raw + (offset ?? .zero)
         var num = SIMD2<Float>.zero, den: Float = 3 // shrinks towards "no correction" until several clicks agree
         for r in items {
             let near = exp(-simd_distance_squared(p, r.at) / (2 * 320 * 320))

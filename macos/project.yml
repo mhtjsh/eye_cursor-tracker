@@ -8,8 +8,8 @@ settings:
     AppStore: { SWIFT_ACTIVE_COMPILATION_CONDITIONS: APPSTORE, CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO }
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.1.0"
-    CURRENT_PROJECT_VERSION: "3"
+    MARKETING_VERSION: "2.0.1"
+    CURRENT_PROJECT_VERSION: "5"
     ENABLE_HARDENED_RUNTIME: YES
     CODE_SIGN_STYLE: Manual
     CODE_SIGN_IDENTITY: "-"
@@ -18,27 +18,17 @@ targets:
   Saccade:
     type: application
     platform: macOS
-    sources: [App]
-    dependencies: [{ package: GazeCore }]
+    sources: [{ path: App, excludes: ["*.plist", "*.entitlements"] }]
+    dependencies: [{ package: GazeCore, product: GazeCore }, { package: GazeCore, product: VoiceCore }]
     settings:
+      configs:
+        # Voice control and hands-free clicking work other apps, which the sandbox (required by the store) forbids.
+        AppStore: { CODE_SIGN_ENTITLEMENTS: App/Saccade-AppStore.entitlements, INFOPLIST_FILE: App/Info-AppStore.plist }
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.mhtjsh.saccade
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         CODE_SIGN_ENTITLEMENTS: App/Saccade.entitlements
-    info:
-      path: App/Info.plist
-      properties:
-        CFBundleDisplayName: Saccade
-        CFBundleShortVersionString: $(MARKETING_VERSION)
-        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        LSApplicationCategoryType: public.app-category.productivity
-        LSUIElement: true
-        ITSAppUsesNonExemptEncryption: false
-        NSCameraUsageDescription: Saccade watches your eyes through the camera to move the cursor to where you look. Video is processed on this Mac, never recorded and never sent anywhere.
-        NSHumanReadableCopyright: © 2026 MoJo
-    entitlements:
-      path: App/Saccade.entitlements
-      properties: { com.apple.security.app-sandbox: true, com.apple.security.device.camera: true }
+        INFOPLIST_FILE: App/Info.plist
 schemes:
   Saccade: { build: { targets: { Saccade: all } }, run: { config: Debug }, archive: { config: AppStore } }

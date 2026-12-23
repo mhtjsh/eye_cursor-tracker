@@ -20,18 +20,23 @@ struct MenuView: View {
             } else {
                 ModePicker()
                 if m.mode == .follow && Pointer.offersClicking { ClickPicker() }
+                #if !APPSTORE
+                VoiceToggle(v: m.voice)
+                #endif
+                ApprovalNote()
                 if m.screenChanged { Label("Your screen size changed. Recalibrate for best results.", systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(.orange) }
                 VStack(alignment: .leading, spacing: 6) { Shortcut(keys: "⌃⌥Space", text: "Bring the cursor to my eyes"); Shortcut(keys: "⌃⌥G", text: "Turn tracking on or off") }
             }
             Divider()
             HStack {
+                Button("Recenter") { m.recenter() }.disabled(m.status != .tracking)
                 Button("Recalibrate") { m.calibrate() }.disabled(m.cameraAccess != .authorized)
                 Button("Settings") { showWindow() }
                 Spacer()
                 Button("Quit") { NSApp.terminate(nil) }
             }
         }
-        .padding(16).frame(width: 320)
+        .padding(16).frame(width: 360)
     }
 }
 
@@ -59,7 +64,7 @@ struct ClickPicker: View {
     @EnvironmentObject var m: AppModel
     private var help: String {
         switch m.handsFree {
-        case .off: "Tap or press the trackpad as usual. The cursor holds still while you do."
+        case .off: "Tap the trackpad as usual, or turn on voice control and say “click”."
         case .dwell: "Keep looking until the ring closes. Look away to stop it."
         case .blink: "Close both eyes for about half a second. Normal blinks are ignored."
         }
@@ -69,17 +74,46 @@ struct ClickPicker: View {
             Picker("Click with", selection: .init(get: { m.handsFree }, set: { m.handsFree = $0; if $0 != .off { m.mode = .follow } })) {
                 Text("Trackpad").tag(AppModel.HandsFree.off); Text("Resting my eyes").tag(AppModel.HandsFree.dwell); Text("A slow blink").tag(AppModel.HandsFree.blink)
             }
-            if m.needsClickPermission {
-                VStack(alignment: .leading, spacing: 6) {
-                    Label("Not working yet: macOS has to allow it", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange).font(.callout.weight(.semibold))
-                    Text("1. Open System Settings below\n2. Under System & App Protection Override press + and choose Saccade\n3. Choose Override System Protection and approve it").font(.callout)
-                    Text("Apple's warning lists far more than Saccade does. It only clicks the mouse.").font(.callout).foregroundStyle(.secondary)
-                    Button("Open System Settings", action: Pointer.requestClicking).buttonStyle(.borderedProminent)
-                }.fixedSize(horizontal: false, vertical: true)
-            } else { Text(help).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+            if !m.needsClickPermission { Text(help).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
         }
     }
 }
+
+/// Shown wherever something needs macOS's approval, until it is given.
+struct ApprovalNote: View {
+    @EnvironmentObject var m: AppModel
+    var body: some View {
+        if m.needsClickPermission {
+            VStack(alignment: .leading, spacing: 6) {
+                Label("macOS hasn't approved Saccade yet", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange).font(.callout.weight(.semibold))
+                Text("Voice commands and eye clicks can't work until you do this once:").font(.callout)
+                Text("1. Open System Settings below\n2. Under System & App Protection Override, press + and choose Saccade\n3. Choose Override System Protection, not Choose Apps\n4. Click OK on each item, then Allow").font(.callout)
+                Text("Apple's warning covers everything such apps could do. Saccade uses it to click, type and manage windows when you ask.").font(.callout).foregroundStyle(.secondary)
+                HStack { Button("Open System Settings", action: Pointer.requestClicking).buttonStyle(.borderedProminent); Text("This note disappears when it works.").font(.caption).foregroundStyle(.secondary) }
+            }.fixedSize(horizontal: false, vertical: true).padding(12).background(.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
+        }
+    }
+}
+
+#if !APPSTORE
+struct VoiceToggle: View {
+    @EnvironmentObject var m: AppModel
+    @ObservedObject var v: VoiceController
+    private var line: String {
+        switch v.state {
+        case .off: "Say “close”, “minimize”, “enlarge”, “click Save”…"
+        case .starting: "Getting ready…"
+        case .listening: v.heard.isEmpty ? "Listening. Say “help” for all commands" : "Heard: \(v.heard)"
+        case .asleep: "Sleeping. Say “wake up”"
+        case .dictating: "Dictating. Pause when you're done"
+        case .failed(let e): e
+        }
+    }
+    var body: some View {
+        Toggle(isOn: .init(get: { m.voiceEnabled }, set: { m.voiceEnabled = $0 })) { Text("Voice control"); Text(line).foregroundStyle({ if case .failed = v.state { Color.orange } else { Color.secondary } }()) }.toggleStyle(.switch)
+    }
+}
+#endif
 
 struct MainView: View {
     @EnvironmentObject var m: AppModel
@@ -134,14 +168,23 @@ struct SettingsView: View {
                 if Pointer.offersClicking { ClickPicker() }
                 Toggle(isOn: $m.headTuning) { Text("Fine-tune with my head"); Text("Once the cursor stops, tilt or turn your head slightly to slide it the last bit.") }
             }
+            #if !APPSTORE
+            Section("Hands-free") {
+                VoiceToggle(v: m.voice)
+                ApprovalNote()
+                if VoiceController.whisprInstalled { Toggle(isOn: .init(get: { m.voice.useOpenWhispr }, set: { m.voice.useOpenWhispr = $0 })) { Text("Dictate with OpenWhispr"); Text("Say “dictate” to start it. Works while its hotkey is the Globe key and it's set to tap.") } }
+                Toggle(isOn: .init(get: { m.opensAtLogin }, set: { m.opensAtLogin = $0 })) { Text("Open at login"); Text("With voice control on, tracking and listening start by themselves.") }
+                Button("Show all commands") { NotificationCenter.default.post(name: Delegate.showCommands, object: nil) }
+            }
+            #endif
             Section("Accuracy") {
                 LabeledContent("Typical distance from where I look", value: m.accuracyCM.map { String(format: "%.1f cm", $0) } ?? "–")
                 Toggle(isOn: $m.learnFromClicks) { Text("Keep improving as I click"); Text("You look at what you click, so each click corrects small errors. \(m.profile?.learner.accepted ?? 0) learned so far.") }
                 Toggle("Show where I'm looking", isOn: $m.showGaze)
-                HStack { Button("Recalibrate", action: m.calibrate); Button("Delete my calibration", role: .destructive) { confirmForget = true } }
+                HStack { Button("Recenter", action: m.recenter).disabled(m.status != .tracking); Button("Recalibrate", action: m.calibrate); Button("Delete my calibration", role: .destructive) { confirmForget = true } }
             }
             Section {
-                Text("Everything runs on this Mac. Saccade has no network access. It stores measurements of your eyes, sometimes with thumbnail-sized eye images, only to work out where you look.").font(.callout).foregroundStyle(.secondary)
+                Text("Everything runs on this Mac. Saccade sends nothing anywhere and never saves video or sound. It stores measurements of your eyes, sometimes with thumbnail-sized eye images, only to work out where you look.").font(.callout).foregroundStyle(.secondary)
                 HStack(spacing: 16) { Link("Privacy policy", destination: Links.privacy); Link("Get help", destination: Links.help) }.font(.callout)
             }
         }

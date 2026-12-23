@@ -7,6 +7,13 @@ SIGN_ID="${SIGN_ID:--}"
 (cd macos && command -v xcodegen >/dev/null && xcodegen -q || true)
 nice xcodebuild -project macos/Saccade.xcodeproj -scheme Saccade -configuration Release -derivedDataPath build/release CODE_SIGN_IDENTITY="$SIGN_ID" CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO -quiet build
 APP=build/release/Build/Products/Release/Saccade.app
+# A stable local identity keeps macOS approvals across updates; ad-hoc signatures change with every build.
+KEYS="$HOME/Library/Application Support/Saccade-signing"
+if [ "$SIGN_ID" = "-" ] && [ -f "$KEYS/signing.keychain-db" ]; then
+  security unlock-keychain -p "$(cat "$KEYS/password")" "$KEYS/signing.keychain-db"
+  ID=$(openssl x509 -in "$KEYS/cert.pem" -noout -fingerprint -sha1 | cut -d= -f2 | tr -d :)
+  codesign -f --options runtime --entitlements macos/App/Saccade.entitlements -s "$ID" --keychain "$KEYS/signing.keychain-db" "$APP"
+fi
 codesign --verify --deep --strict "$APP"
 V=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$APP/Contents/Info.plist")
 STAGE=$(mktemp -d); trap 'rm -rf "$STAGE"' EXIT

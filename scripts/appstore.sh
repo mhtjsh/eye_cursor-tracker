@@ -6,6 +6,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${TEAM_ID:?Set TEAM_ID to your 10-character Apple team ID (developer.apple.com/account, Membership details)}"
+command -v xcodegen >/dev/null || { echo "Install xcodegen first: brew install xcodegen"; exit 1; }
+(cd macos && xcodegen -q) # picks up a new build number from project.yml
 DEST=export; [ "${1:-}" = "--upload" ] && DEST=upload
 OUT=build/appstore; rm -rf "$OUT"; mkdir -p "$OUT"
 nice xcodebuild -quiet -project macos/Saccade.xcodeproj -scheme Saccade -configuration AppStore -destination "generic/platform=macOS" \

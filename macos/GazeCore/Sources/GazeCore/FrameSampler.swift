@@ -33,25 +33,29 @@ struct FrameSampler {
         defer { CVPixelBufferUnlockBaseAddress(out, []) }
         let n = CVPixelBufferGetWidth(out), stride = CVPixelBufferGetBytesPerRow(out)
         let base = CVPixelBufferGetBaseAddress(out)!.assumingMemoryBound(to: UInt8.self)
-        let c = cos(roi.rotation), s = sin(roi.rotation), step = roi.size / Float(n), half = roi.size / 2
+        // 16.16 fixed point: this runs 30 times a second, so it has to be cheap even on an efficiency core.
+        let one: Float = 65536, step = roi.size / Float(n), half = (Float(n) / 2 - 0.5) * step
+        let c = cos(roi.rotation), s = sin(roi.rotation), dx = Int(c * step * one), dy = Int(s * step * one)
+        let maxX = (width - 1) << 16, maxY = (height - 1) << 16
         for v in 0..<n {
-            var row = base + v * stride
-            let oy = (Float(v) + 0.5) * step - half
-            for u in 0..<n {
-                let ox = (Float(u) + 0.5) * step - half
-                let px = roi.center.x + ox * c - oy * s, py = roi.center.y + ox * s + oy * c
-                if px < 0 || py < 0 || px >= Float(width) || py >= Float(height) {
-                    row[0] = 0; row[1] = 0; row[2] = 0; row[3] = 255
+            var o = base + v * stride
+            let oy = Float(v) * step - half
+            var x = Int((roi.center.x - half * c - oy * s - 0.5) * one), y0 = Int((roi.center.y - half * s + oy * c - 0.5) * one)
+            for _ in 0..<n {
+                if x < 0 || y0 < 0 || x >= maxX || y0 >= maxY {
+                    o[0] = 0; o[1] = 0; o[2] = 0; o[3] = 255
                 } else {
-                    let l = 1.164 * (luma(px, py) - 16)
-                    let k = uv + min(Int(py) / 2, height / 2 - 1) * uvStride + min(Int(px) / 2, width / 2 - 1) * 2
-                    let cb = Float(k[0]) - 128, cr = Float(k[1]) - 128 // BT.709
-                    row[0] = UInt8(min(max(l + 2.112 * cb, 0), 255))
-                    row[1] = UInt8(min(max(l - 0.213 * cb - 0.533 * cr, 0), 255))
-                    row[2] = UInt8(min(max(l + 1.793 * cr, 0), 255))
-                    row[3] = 255
+                    let px = x >> 16, py = y0 >> 16, ax = (x >> 8) & 255, ay = (y0 >> 8) & 255
+                    let r0 = y + (py &* yStride &+ px), r1 = r0 + yStride
+                    let top = Int(r0[0]) &* (256 &- ax) &+ Int(r0[1]) &* ax, low = Int(r1[0]) &* (256 &- ax) &+ Int(r1[1]) &* ax
+                    let l = ((top &* (256 &- ay) &+ low &* ay) &- (16 << 16)) &* 298 // BT.709, scaled by 2^24
+                    let k = uv + ((py >> 1) &* uvStride &+ (px & ~1)), cb = (Int(k[0]) &- 128) << 16, cr = (Int(k[1]) &- 128) << 16
+                    o[0] = UInt8(clamping: (l &+ 541 &* cb) >> 24)
+                    o[1] = UInt8(clamping: (l &- 55 &* cb &- 136 &* cr) >> 24)
+                    o[2] = UInt8(clamping: (l &+ 459 &* cr) >> 24)
+                    o[3] = 255
                 }
-                row += 4
+                x &+= dx; y0 &+= dy; o += 4
             }
         }
     }

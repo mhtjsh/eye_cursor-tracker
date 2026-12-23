@@ -1,6 +1,6 @@
 # Submitting Saccade to the Mac App Store
 
-The App Store build uses the `AppStore` configuration. It leaves out hands-free clicking, because that needs macOS's *System & App Protection Override* permission. The DMG keeps it.
+The App Store build uses the `AppStore` configuration. It leaves out voice control and hands-free clicking, because those need macOS's *System & App Protection Override* permission. The DMG keeps it.
 
 ## Steps
 

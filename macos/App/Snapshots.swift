@@ -4,6 +4,18 @@ import SwiftUI
 
 /// `Saccade --snapshots <folder>` renders every screen to PNG so the design can be reviewed without a camera.
 @MainActor enum Snapshots {
+    /// Deletes a calibration while saves are queued and tracking is on, then restarts. Run with SACCADE_TEST_FOLDER set.
+    static func checkDelete() {
+        precondition(ProcessInfo.processInfo.environment["SACCADE_TEST_FOLDER"] != nil)
+        let fx = try! FeatureExtractor(); var sim = try! Simulator(seed: 2); let s = CalibrationSession(size: Simulator.screen, seed: 3); var t = 0.0
+        while !s.isFinished { t += 1.0 / 30; s.tick(t); s.add(fx.extract(sim.observe(s.display(at: t).point, head: .init(), time: t)), isBlink: false, time: t) }
+        let p = Profile(model: try! s.train().model, error: 72, screen: Display.tracked.size); p.save(wait: true)
+        try! FileManager.default.copyItem(at: Profile.url, to: Profile.url.deletingLastPathComponent().appendingPathComponent("old.plist"))
+        let m = AppModel(); m.preview(profile: p, access: .authorized, on: true); for _ in 0..<20 { p.save() }
+        m.forgetMe(); RunLoop.main.run(until: Date().addingTimeInterval(1))
+        let gone = !FileManager.default.fileExists(atPath: Profile.url.path) && Profile.load() == nil
+        print(gone ? "deleted for good" : "STILL THERE"); exit(gone ? 0 : 1)
+    }
     static func write(to dir: URL) {
         let fx = try! FeatureExtractor(); var sim = try! Simulator(seed: 2)
         let s = CalibrationSession(size: Simulator.screen, seed: 3); var t = 0.0
@@ -16,6 +28,9 @@ import SwiftUI
         m.preview(profile: profile, access: .authorized, on: true)
         shot("settings", MainView().environmentObject(m), nil, dir); shot("menu", MenuView().environmentObject(m), nil, dir)
         let old = (m.mode, m.handsFree); m.mode = .follow; m.handsFree = .dwell
+        #if !APPSTORE
+        shot("commands", CommandsView(), nil, dir)
+        #endif
         shot("menu-follow", MenuView().environmentObject(m), nil, dir); (m.mode, m.handsFree) = old
 
         // 145 pt is what a real first calibration measured; the simulated figure would mislead shoppers.

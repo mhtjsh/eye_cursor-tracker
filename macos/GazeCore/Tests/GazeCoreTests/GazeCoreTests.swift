@@ -74,6 +74,14 @@ final class GazeCoreTests: XCTestCase {
         XCTAssertLessThan(simd_distance(l.correct([600, 420], time: 1e6), [600, 420]), 1, "old corrections must fade")
     }
 
+    func testRecentringFixesANewPosture() {
+        var l = ClickLearner(); l.learn(raw: [500, 500], clicked: [480, 500], time: 0, tolerance: 300)
+        l.recenter(raw: [900, 700], target: [735, 478])
+        XCTAssertLessThan(simd_distance(l.correct([1100, 800], time: 1), [935, 578]), 1)
+        for i in 0..<12 { l.learn(raw: [1100, 800], clicked: [965, 578], time: Double(i), tolerance: 300) }
+        XCTAssertLessThan(simd_distance(l.correct([1100, 800], time: 12), [965, 578]), 12, "clicks refine on top of it")
+    }
+
     func testFixationFilterHoldsStillThenJumps() {
         var f = FixationFilter(jump: 140), t = 0.0
         for i in 0..<15 { t += 1 / 30; _ = f.add([500 + (i % 2 == 0 ? 30 : -30), 300], time: t) }
