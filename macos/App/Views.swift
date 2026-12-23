@@ -19,6 +19,7 @@ struct MenuView: View {
                 Button { showWindow() } label: { Text("Finish setting up").frame(maxWidth: .infinity) }.buttonStyle(.borderedProminent).controlSize(.large)
             } else {
                 ModePicker()
+                if m.mode == .follow { ClickPicker() }
                 if m.screenChanged { Label("Your screen size changed. Recalibrate for best results.", systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(.orange) }
                 VStack(alignment: .leading, spacing: 6) { Shortcut(keys: "⌃⌥Space", text: "Bring the cursor to my eyes"); Shortcut(keys: "⌃⌥G", text: "Turn tracking on or off") }
             }
@@ -47,8 +48,35 @@ struct ModePicker: View {
         VStack(alignment: .leading, spacing: 6) {
             Picker("Mode", selection: .init(get: { m.mode }, set: { m.mode = $0 })) { Text("Jump").tag(PointerBrain.Mode.jump); Text("Follow").tag(PointerBrain.Mode.follow) }
                 .pickerStyle(.segmented).labelsHidden()
-            Text(m.mode == .jump ? "Look somewhere, nudge the trackpad, and the cursor is already there." : "The cursor follows your eyes. Use the trackpad any time to take over.")
+            Text(m.mode == .jump ? "Look somewhere, nudge the trackpad, and the cursor is already there." : "The cursor goes where you look and rests there. A small head movement fine-tunes it.")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+/// How clicks happen in Follow mode, with the approval macOS asks for right where it's needed.
+struct ClickPicker: View {
+    @EnvironmentObject var m: AppModel
+    private var help: String {
+        switch m.handsFree {
+        case .off: "Tap or press the trackpad as usual. The cursor holds still while you do."
+        case .dwell: "Keep looking until the ring closes. Look away to stop it."
+        case .blink: "Close both eyes for about half a second. Normal blinks are ignored."
+        }
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Picker("Click with", selection: .init(get: { m.handsFree }, set: { m.handsFree = $0; if $0 != .off { m.mode = .follow } })) {
+                Text("Trackpad").tag(AppModel.HandsFree.off); Text("Resting my eyes").tag(AppModel.HandsFree.dwell); Text("A slow blink").tag(AppModel.HandsFree.blink)
+            }
+            if m.needsClickPermission {
+                VStack(alignment: .leading, spacing: 6) {
+                    Label("Not working yet: macOS has to allow it", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange).font(.callout.weight(.semibold))
+                    Text("1. Open System Settings below\n2. Under System & App Protection Override press + and choose Saccade\n3. Choose Override System Protection and approve it").font(.callout)
+                    Text("Apple's warning lists far more than Saccade does. It only clicks the mouse.").font(.callout).foregroundStyle(.secondary)
+                    Button("Open System Settings", action: Pointer.requestClicking).buttonStyle(.borderedProminent)
+                }.fixedSize(horizontal: false, vertical: true)
+            } else { Text(help).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
         }
     }
 }
@@ -101,17 +129,9 @@ struct SettingsView: View {
             Section("Jump") {
                 Toggle(isOn: $m.jumpOnNudge) { Text("Jump when I nudge the trackpad"); Text("Turn off to jump only with ⌃⌥Space.") }
             }
-            Section("Hands-free clicking") {
-                Picker("Click by", selection: .init(get: { m.handsFree }, set: { m.handsFree = $0; if $0 != .off { m.mode = .follow } })) {
-                    Text("Trackpad only").tag(AppModel.HandsFree.off); Text("Resting my eyes on it").tag(AppModel.HandsFree.dwell); Text("A slow blink").tag(AppModel.HandsFree.blink)
-                }
-                if m.handsFree != .off && !m.canClick {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("macOS needs your approval before an app can click for you. Its warning is broad and lists far more than Saccade does: Saccade only clicks the mouse.").font(.callout).foregroundStyle(.secondary)
-                        Text("In Privacy & Security, open System & App Protection Override, press +, and choose Saccade.").font(.callout).foregroundStyle(.secondary)
-                        Button("Open System Settings", action: Pointer.requestClicking)
-                    }
-                }
+            Section("Follow") {
+                ClickPicker()
+                Toggle(isOn: $m.headTuning) { Text("Fine-tune with my head"); Text("Once the cursor stops, tilt or turn your head slightly to slide it the last bit.") }
             }
             Section("Accuracy") {
                 LabeledContent("Typical distance from where I look", value: m.accuracyCM.map { String(format: "%.1f cm", $0) } ?? "–")

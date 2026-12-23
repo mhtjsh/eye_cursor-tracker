@@ -17,10 +17,10 @@ Look at something, nudge the trackpad, and the cursor is already there. Saccade 
 | | |
 |---|---|
 | **Jump** (default) | Look somewhere and nudge the trackpad. The cursor jumps there and your hand does the last bit. |
-| **Follow** | The cursor follows your eyes. Moving the trackpad takes over instantly. |
+| **Follow** | The cursor goes where you look and rests there. Turn or tilt your head slightly to fine-tune it. If you correct it with the trackpad, it stays put until you look elsewhere. |
 | `⌃⌥Space` | Bring the cursor to where you're looking |
 | `⌃⌥G` | Turn tracking (and the camera) on or off |
-| **Hands-free clicking** | Optional, in Settings: rest your eyes on a target, or blink slowly |
+| **Hands-free clicking** | Optional, in Follow: rest your eyes on a target, or blink slowly |
 
 Your hand always wins: Saccade never moves the cursor while you are moving it or holding a button.
 
@@ -46,7 +46,7 @@ The choice of networks is deliberate. Stronger pretrained gaze networks exist (U
 
 ```bash
 brew install xcodegen
-./scripts/build_dmg.sh            # → build/Saccade-1.0.0.dmg   (add --install to copy to /Applications)
+./scripts/build_dmg.sh            # → build/Saccade-<version>.dmg   (add --install to copy to /Applications)
 cd macos/GazeCore
 swift test -c release -Xswiftc -enable-testing --parallel
 swift run -c release gazebench --simulate

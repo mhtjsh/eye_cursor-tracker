@@ -38,9 +38,6 @@ public struct FixationFilter: Sendable {
     public private(set) var point: SIMD2<Float>?
     public init(jump: Float = 140) { self.jump = jump }
     public var isStable: Bool { window.count >= 4 }
-    /// When the current fixation began.
-    public var since: TimeInterval? { window.isEmpty ? nil : start }
-    private var start: TimeInterval = 0
 
     public mutating func reset() { window = []; pending = []; point = nil }
 
@@ -49,10 +46,9 @@ public struct FixationFilter: Sendable {
             pending.append((p, time))
             // One outlier is noise; two that agree with each other are a real eye movement.
             if pending.count >= 2, simd_distance(pending[pending.count - 2].p, p) < jump {
-                window = Array(pending.suffix(2)); pending = []; start = time
+                window = Array(pending.suffix(2)); pending = []
             } else { return c }
         } else {
-            if window.isEmpty { start = time }
             pending = []
             window.append((p, time))
         }
@@ -77,5 +73,18 @@ public struct Glide: Sendable {
         velocity = (velocity - w * tmp) * e
         position = target + (d + tmp) * e
         return position
+    }
+}
+
+/// Tells a deliberate slow blink from an ordinary one, relative to how open this person's eyes normally look.
+public struct BlinkDetector: Sendable {
+    private var open: Float?, since: TimeInterval?
+    public init() {}
+    public mutating func update(_ score: Float, time: TimeInterval) -> (closed: Bool, deliberate: Bool) {
+        let base = open ?? min(score, 0.4), closed = score > min(max(base + 0.2, 0.35), 0.6)
+        if closed { if since == nil { since = time }; return (true, false) }
+        open = base + 0.03 * (score - base)
+        defer { since = nil }
+        return (false, since.map { (0.3...1.2).contains(time - $0) } ?? false)
     }
 }

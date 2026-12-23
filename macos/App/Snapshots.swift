@@ -15,6 +15,8 @@ import SwiftUI
         m.preview(profile: nil, access: .notDetermined, on: false); shot("setup", MainView().environmentObject(m), nil, dir)
         m.preview(profile: profile, access: .authorized, on: true)
         shot("settings", MainView().environmentObject(m), nil, dir); shot("menu", MenuView().environmentObject(m), nil, dir)
+        let old = (m.mode, m.handsFree); m.mode = .follow; m.handsFree = .dwell
+        shot("menu-follow", MenuView().environmentObject(m), nil, dir); (m.mode, m.handsFree) = old
 
         let c = CalibrationController(display: .tracked, previousError: nil)
         shot("cal-ready", CalibrationView(c: c), big, dir)

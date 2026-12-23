@@ -9,9 +9,20 @@ enum Pointer {
     static var clickCount: UInt32 { CGEventSource.counterForEventType(.hidSystemState, eventType: .leftMouseDown) }
     static var buttonDown: Bool { [.left, .right, .center].contains { CGEventSource.buttonState(.hidSystemState, button: $0) } }
 
+    /// By default macOS ignores the real mouse and trackpad for 0.25 s after software moves the cursor.
+    /// With an app that moves it often, that would swallow the person's own clicks.
+    private static let source: CGEventSource? = {
+        for state in [CGEventSourceStateID.combinedSessionState, .hidSystemState] { CGEventSource(stateID: state)?.localEventsSuppressionInterval = 0 }
+        let s = CGEventSource(stateID: .hidSystemState); s?.localEventsSuppressionInterval = 0
+        let all: CGEventFilterMask = [.permitLocalMouseEvents, .permitLocalKeyboardEvents, .permitSystemDefinedEvents]
+        s?.setLocalEventsFilterDuringSuppressionState(all, state: .eventSuppressionStateSuppressionInterval)
+        return s
+    }()
+
     static func warp(_ p: CGPoint) {
+        _ = source
         CGWarpMouseCursorPosition(p)
-        CGAssociateMouseAndMouseCursorPosition(1) // otherwise macOS ignores the trackpad for a moment afterwards
+        CGAssociateMouseAndMouseCursorPosition(1)
     }
 
     static var canClick: Bool { CGPreflightPostEventAccess() }
@@ -19,10 +30,17 @@ enum Pointer {
         _ = CGRequestPostEventAccess() // lists Saccade in System Settings
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
     }
+
+    /// A complete click, the way hardware sends it: arrive, press, short pause, release.
     static func click(_ p: CGPoint) {
-        for t in [CGEventType.leftMouseDown, .leftMouseUp] {
-            CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: p, mouseButton: .left)?.post(tap: .cghidEventTap)
+        func post(_ t: CGEventType) {
+            guard let e = CGEvent(mouseEventSource: source, mouseType: t, mouseCursorPosition: p, mouseButton: .left) else { return }
+            if t != .mouseMoved { e.setIntegerValueField(.mouseEventClickState, value: 1) } // many apps ignore clicks without a count
+            e.post(tap: .cghidEventTap)
         }
+        warp(p); post(.mouseMoved) // lets buttons and web pages notice the pointer first
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { post(.leftMouseDown) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.09) { post(.leftMouseUp) }
     }
 }
 
