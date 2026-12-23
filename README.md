@@ -1,6 +1,6 @@
-# Saccade: move your Mac's cursor with your eyes
+# Saccade: use your Mac with your eyes and voice
 
-Look at something, nudge the trackpad, and the cursor is already there. Saccade uses the built-in camera, runs entirely on your Mac, and needs no special hardware.
+Look at something and say “click”. Say “close”, “minimize”, “enlarge”, “click Save”, “scroll down” or “dictate”. Or just nudge the trackpad and the cursor is already there. Saccade uses the built-in camera, runs entirely on your Mac, and needs no special hardware.
 
 *(A saccade is the quick jump your eyes make from one thing to the next.)*
 
@@ -20,15 +20,18 @@ Look at something, nudge the trackpad, and the cursor is already there. Saccade 
 | **Follow** | The cursor goes where you look and rests there. Turn or tilt your head slightly to fine-tune it. If you correct it with the trackpad, it stays put until you look elsewhere. |
 | `⌃⌥Space` | Bring the cursor to where you're looking |
 | `⌃⌥G` | Turn tracking (and the camera) on or off |
+| **Voice control** | Say a command, then pause. Say “help” for the full list. Needs macOS 26 or later. |
 | **Hands-free clicking** | Optional, in Follow: rest your eyes on a target, or blink slowly |
 
 Your hand always wins: Saccade never moves the cursor while you are moving it or holding a button.
 
 **Accuracy.** A webcam can't match an infrared eye tracker. Saccade tells you your own figure after calibration, measured on dots the model never trained on. Light on your face, sitting closer and clean glasses help most. Recalibrate if you change how you sit or tilt the screen.
 
-**Permissions.** Only the camera. Hands-free clicking also needs macOS's *System & App Protection Override* (macOS 27.3 or later; *Accessibility* before that), because macOS requires it for any app that clicks for you.
+**Voice.** Recognition runs on your Mac with Apple's speech model. A phrase counts only if all of it is a command, and only while someone is in front of the camera, so normal conversation is ignored. Say “click Save” to click by name, or “show numbers” to label everything. “Dictate” hands over to [OpenWhispr](https://github.com/OpenWhispr/openwhispr) if it's running with its default Globe-key hotkey; otherwise Saccade types what you say.
 
-**Privacy.** Video is processed in memory and never saved. The app is sandboxed with no network entitlement, so it cannot send anything. Your calibration (eye measurements and, if that model wins, 32×16-pixel eye thumbnails) stays in the app's own folder, and Settings can delete it. See the [privacy policy](PRIVACY.md).
+**Permissions.** Only the camera for moving the cursor. Voice control needs the microphone. Voice control and hands-free clicking also need macOS's *System & App Protection Override* (macOS 27.3 or later; *Accessibility* before that), because macOS requires it for any app that clicks, types or manages windows for you.
+
+**Privacy.** Video and sound are processed in memory and never saved. Saccade contains no networking code. The App Store build is also sandboxed without network access; the DMG build can't be, because the sandbox forbids controlling other apps. Your calibration (eye measurements and, if that model wins, 32×16-pixel eye thumbnails) stays in the app's own folder, and Settings can delete it. See the [privacy policy](PRIVACY.md).
 
 ## How it works
 
@@ -38,7 +41,7 @@ Your hand always wins: Saccade never moves the cursor while you are moving it or
 4. **Learning from clicks.** People look at what they click, so each click gently corrects drift. Old corrections fade.
 5. **Fixation filter.** Holds still while your eyes rest and moves at once when they jump.
 
-Measured on a MacBook Air (M5): 1.7 ms of processing per camera frame, about 0.25 s of training. Late frames are dropped rather than queued, and the camera slows to 15 fps in Low Power Mode or when the Mac is hot.
+Measured on a MacBook Air (M5): typically 2 to 7 ms of processing per camera frame, depending on how fast the chip is running at the time, and under a second of training. Late frames are dropped rather than queued, and the camera slows to 15 fps in Low Power Mode or when the Mac is hot.
 
 The choice of networks is deliberate. Stronger pretrained gaze networks exist (UniGaze, for example), but the ones checked are licensed for non-commercial use only.
 

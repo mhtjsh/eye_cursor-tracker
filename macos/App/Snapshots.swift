@@ -16,6 +16,9 @@ import SwiftUI
         m.preview(profile: profile, access: .authorized, on: true)
         shot("settings", MainView().environmentObject(m), nil, dir); shot("menu", MenuView().environmentObject(m), nil, dir)
         let old = (m.mode, m.handsFree); m.mode = .follow; m.handsFree = .dwell
+        #if !APPSTORE
+        shot("commands", CommandsView(), nil, dir)
+        #endif
         shot("menu-follow", MenuView().environmentObject(m), nil, dir); (m.mode, m.handsFree) = old
 
         // 145 pt is what a real first calibration measured; the simulated figure would mislead shoppers.

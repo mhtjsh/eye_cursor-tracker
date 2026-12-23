@@ -2,7 +2,7 @@
 
 Effective 23 December 2026. Applies to Saccade for Mac.
 
-**In short: Saccade collects nothing. Everything happens on your Mac, and the app has no ability to use the network.**
+**In short: Saccade collects nothing. Everything happens on your Mac, and the app contains no networking code.**
 
 ## The camera and face data
 
@@ -16,9 +16,17 @@ Saccade uses the camera, with your permission, to work out where on the screen y
 
 The camera is on only while tracking or calibrating. macOS shows its camera indicator the whole time.
 
+## The microphone and other apps (DMG version only)
+
+The App Store version has no voice control and never uses the microphone.
+
+If you turn on voice control, sound is turned into text on your Mac by Apple's on-device speech recognition and then discarded. Neither sound nor text is saved. While voice control is on, the microphone is open and macOS shows its indicator. To download a speech model, macOS may contact Apple.
+
+To click, type and manage windows for you, Saccade reads the names and positions of buttons and windows on your screen at the moment you ask. It does not store them. If you say “dictate” and use OpenWhispr, OpenWhispr handles that speech under its own privacy policy.
+
 ## Other information
 
-Saccade stores your settings on your Mac. While tracking, it checks the cursor position and counts pointer movements and clicks, so your hand can take over and clicks can improve accuracy. It does not see what you type or what is on your screen. It has no accounts, ads, analytics or tracking.
+Saccade stores your settings on your Mac. While tracking, it checks the cursor position and counts pointer movements and clicks, so your hand can take over and clicks can improve accuracy. It does not record what you type. It has no accounts, ads, analytics or tracking.
 
 ## Children
 

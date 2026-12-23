@@ -1,6 +1,9 @@
 import AppKit
 import Carbon.HIToolbox
+import os
 import simd
+
+enum Log { static let gaze = Logger(subsystem: "io.github.mhtjsh.saccade", category: "gaze"), voice = Logger(subsystem: "io.github.mhtjsh.saccade", category: "voice") }
 
 /// Cursor access. Moving and watching need no permission; only synthetic clicks do.
 enum Pointer {
@@ -31,22 +34,26 @@ enum Pointer {
     static func click(_ p: CGPoint) {}
     #else
     static let offersClicking = true
-    static var canClick: Bool { CGPreflightPostEventAccess() }
+    static var canClick: Bool { AXIsProcessTrusted() }
     static func requestClicking() {
-        _ = CGRequestPostEventAccess() // lists Saccade in System Settings
+        // Both calls list Saccade in System Settings; macOS versions differ in which one counts.
+        _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary); _ = CGRequestPostEventAccess()
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
     }
 
     /// A complete click, the way hardware sends it: arrive, press, short pause, release.
-    static func click(_ p: CGPoint) {
-        func post(_ t: CGEventType) {
-            guard let e = CGEvent(mouseEventSource: source, mouseType: t, mouseCursorPosition: p, mouseButton: .left) else { return }
-            if t != .mouseMoved { e.setIntegerValueField(.mouseEventClickState, value: 1) } // many apps ignore clicks without a count
+    static func click(_ p: CGPoint, right: Bool = false, count: Int = 1) {
+        func post(_ t: CGEventType, _ n: Int = 1) {
+            guard let e = CGEvent(mouseEventSource: source, mouseType: t, mouseCursorPosition: p, mouseButton: right ? .right : .left) else { return }
+            if t != .mouseMoved { e.setIntegerValueField(.mouseEventClickState, value: Int64(n)) } // many apps ignore clicks without a count
             e.post(tap: .cghidEventTap)
         }
         warp(p); post(.mouseMoved) // lets buttons and web pages notice the pointer first
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { post(.leftMouseDown) }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.09) { post(.leftMouseUp) }
+        for n in 1...count {
+            let t = 0.03 + Double(n - 1) * 0.12
+            DispatchQueue.main.asyncAfter(deadline: .now() + t) { post(right ? .rightMouseDown : .leftMouseDown, n) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + t + 0.06) { post(right ? .rightMouseUp : .leftMouseUp, n) }
+        }
     }
     #endif
 }

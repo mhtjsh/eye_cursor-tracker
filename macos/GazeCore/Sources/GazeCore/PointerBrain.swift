@@ -60,6 +60,8 @@ public struct PointerBrain: Sendable {
     var leaveDistance: Float { max(130, settings.expectedError * 1.2) }
 
     public mutating func requestJump() { wantsJump = true }
+    /// Something else (a snapped or spoken click) placed the cursor: leave it there until the eyes move on.
+    public mutating func hold(gaze: SIMD2<Float>?) { follow = .held(gaze: gaze); glide = nil; dwellAt = nil; dwellDone = false }
     public mutating func reset() { let s = settings; self = PointerBrain(); settings = s }
 
     public mutating func tick(_ i: Input) -> Action {
